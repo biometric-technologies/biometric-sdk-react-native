@@ -76,10 +76,9 @@ class BiometricSdkReactNative: NSObject {
                               resolve:  @escaping RCTPromiseResolveBlock,
                               reject: @escaping RCTPromiseRejectBlock) -> Void {
         let instance = BiometricSdkFactory.shared.getInstance()!
-        let imageData = Data(base64Encoded: b64Img as String)!
-        let img = UIImage(data: imageData)!
-        let cgImagePtr = UnsafeMutableRawPointer(Unmanaged.passRetained(img.cgImage!).toOpaque())
-        let template = instance.face().encoder().extractAndEncode(nativeImage: cgImagePtr)
+        let template = BiometricSdkReactNative.withNativeImage(b64Img) {
+            instance.face().encoder().extractAndEncode(nativeImage: $0)
+        }
         if (template != nil) {
             let templateStr = template!.base64EncodedString() as NSString
             resolve(templateStr)
@@ -114,32 +113,39 @@ class BiometricSdkReactNative: NSObject {
     func livenessScore(_ b64Img: NSString,
                        resolve:  @escaping RCTPromiseResolveBlock,
                        reject: @escaping RCTPromiseRejectBlock) -> Void {
-        let imageData = Data(base64Encoded: b64Img as String)!
-        let img = UIImage(data: imageData)!
-        let cgImagePtr = UnsafeMutableRawPointer(Unmanaged.passRetained(img.cgImage!).toOpaque())
         let instance = BiometricSdkFactory.shared.getInstance()!
-        resolve(instance.face().livenessPhoto().extractAndScore(nativeImage: cgImagePtr))
+        resolve(BiometricSdkReactNative.withNativeImage(b64Img) {
+            instance.face().livenessPhoto().extractAndScore(nativeImage: $0)
+        })
     }
     
     @objc
     func livenessValidate(_ b64Img: NSString,
                           resolve:  @escaping RCTPromiseResolveBlock,
                           reject: @escaping RCTPromiseRejectBlock) -> Void {
-        let imageData = Data(base64Encoded: b64Img as String)!
-        let img = UIImage(data: imageData)!
-        let cgImagePtr = UnsafeMutableRawPointer(Unmanaged.passRetained(img.cgImage!).toOpaque())
         let instance = BiometricSdkFactory.shared.getInstance()!
-        resolve(instance.face().livenessPhoto().extractAndValidate(nativeImage: cgImagePtr))
+        resolve(BiometricSdkReactNative.withNativeImage(b64Img) {
+            instance.face().livenessPhoto().extractAndValidate(nativeImage: $0)
+        })
     }
     
     @objc
     func livenessGetDirection(_ b64Img: NSString,
                               resolve:  @escaping RCTPromiseResolveBlock,
                               reject: @escaping RCTPromiseRejectBlock) -> Void {
-        let imageData = Data(base64Encoded: b64Img as String)!
-        let img = UIImage(data: imageData)!
-        let cgImagePtr = UnsafeMutableRawPointer(Unmanaged.passRetained(img.cgImage!).toOpaque())
         let instance = BiometricSdkFactory.shared.getInstance()!
-        resolve(instance.face().livenessPosition().detectPosition(nativeImage: cgImagePtr))
+        resolve(BiometricSdkReactNative.withNativeImage(b64Img) {
+            instance.face().livenessPosition().detectPosition(nativeImage: $0)
+        })
+    }
+
+    /// Decodes a base64 JPEG or PNG and hands it to the SDK as a NativeImage, which wraps a CGImage
+    /// reference since SDK 0.7.0. The CGImage stays alive until the SDK call returns.
+    private static func withNativeImage<T>(_ b64Img: NSString, _ body: (NativeImage) -> T) -> T {
+        let imageData = Data(base64Encoded: b64Img as String)!
+        let cgImage = UIImage(data: imageData)!.cgImage!
+        return withExtendedLifetime(cgImage) {
+            body(NativeImage(cgImage: Unmanaged.passUnretained(cgImage).toOpaque()))
+        }
     }
 }

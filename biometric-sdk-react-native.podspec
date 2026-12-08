@@ -11,13 +11,16 @@ Pod::Spec.new do |s|
   s.license      = package["license"]
   s.authors      = package["author"]
 
-  s.platforms    = { :ios => "11.0" }
+  s.platforms    = { :ios => "13.0" }
   s.source       = { :git => "https://github.com/biometric-technologies/biometric-sdk-react-native.git", :tag => "#{s.version}" }
 
   s.source_files = "ios/**/*.{h,m,mm,swift}"
 
   s.dependency "React-Core"
-  s.dependency "BiometricSdk", '0.6.0'
+  # BiometricSdk 0.7.0 and later are not on the CocoaPods trunk, which became read-only on
+  # 2 December 2026. The app's Podfile names the source:
+  #   pod 'BiometricSdk', :git => 'https://github.com/biometric-technologies/biometric-sdk-cocoapods-release.git', :tag => '0.7.0'
+  s.dependency "BiometricSdk", '0.7.0'
 
   # Don't install the dependencies when we run `pod install` in the old architecture.
   if ENV['RCT_NEW_ARCH_ENABLED'] == '1' then

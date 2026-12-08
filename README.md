@@ -21,8 +21,19 @@ Face comparison and liveness checks for React Native apps, running entirely on t
 
 ```sh
 npm install @iriscan/biometric-sdk-react-native
-cd ios && pod install
 ```
+
+On iOS, add the SDK's pod to `ios/Podfile`, inside your app target, then run `cd ios && pod install`:
+
+```ruby
+pod 'BiometricSdk',
+  :git => 'https://github.com/biometric-technologies/biometric-sdk-cocoapods-release.git',
+  :tag => '0.7.0'
+```
+
+The CocoaPods trunk became read-only on 2 December 2026, so the SDK from 0.7.0 on is installed from its git repository by tag; without this line `pod install` stops with "Unable to find a specification for BiometricSdk (= 0.7.0)". The minimum iOS version is 13.0.
+
+On Android the minimum SDK level is 24. The SDK is compiled with Kotlin 2.3; this package's own module reads it with older Kotlin compilers as well, but if the app's other Kotlin modules fail with "Module was compiled with an incompatible version of Kotlin", set `kotlinVersion` in `android/build.gradle` to 2.2 or later.
 
 The package contains native code, so it does not run in Expo Go. Rebuild your app after installing.
 
@@ -76,7 +87,7 @@ Only the parts you configure are loaded: leave out `liveness` if you only need f
 
 **The native layer** is one class per platform: `BiometricSdkReactNativeModule.kt` for Android and `BiometricSdkReactNative.swift` for iOS. Both do the same job. `configure` reads the JavaScript object and builds the SDK configuration (`FaceNetModelConfiguration`, `FaceMatchProperties`, `LivenessModelPhotoConfiguration`, `LivenessModelPositionConfiguration`), then initializes `BiometricSdkFactory` on a background thread. The other methods decode the base64 string into a `Bitmap` on Android or a `CGImage` on iOS, hand it to the SDK and resolve the promise with the result. Templates travel back to JavaScript as base64 strings, so you can store them if you want to compare against them later without re-encoding the photo.
 
-**The SDK** is `net.iriscan:biometric-sdk-android:0.6.0` on Android (pulled in by `android/build.gradle`) and the `BiometricSdk` 0.6.0 CocoaPod on iOS (declared in the podspec). It finds the face with ML Kit on Android and Apple Vision on iOS, aligns it, runs a FaceNet model in TensorFlow Lite to get an embedding, and compares two embeddings by Euclidean distance: `faceCompare` is true when the distance is at or below `matcher.threshold`. Liveness runs a second TensorFlow Lite model on the face crop; head direction comes from the head pose angles the face detector reports. The full API, the iris module and the server-side JVM build are described at [docs.iriscan.com/sdk](https://docs.iriscan.com/sdk).
+**The SDK** is `net.iriscan:biometric-sdk-android:0.7.0` on Android (pulled in by `android/build.gradle`) and the `BiometricSdk` 0.7.0 pod on iOS (declared in the podspec, installed from git as shown above). It finds the face with ML Kit on Android and Apple Vision on iOS, aligns it, runs a FaceNet model in TensorFlow Lite (LiteRT on Android, built for 16 KB memory pages) to get an embedding, and compares two embeddings by Euclidean distance: `faceCompare` is true when the distance is at or below `matcher.threshold`. Liveness runs a second TensorFlow Lite model on the face crop; head direction comes from the head pose angles the face detector reports. The full API, the iris module and the server-side JVM build are described at [docs.iriscan.com/sdk](https://docs.iriscan.com/sdk).
 
 **Models.** The configuration above points at the FaceNet model from [tensorflow-facenet-model-test](https://github.com/biometric-technologies/tensorflow-facenet-model-test) and the DeePixBiS liveness model from [liveness-detection-model](https://github.com/biometric-technologies/liveness-detection-model). The SDK downloads them on first run and caches them. When you set `modelChecksum`, the file is verified with SHA-256 and downloaded again if the cached copy does not match. You can swap in your own retrained `.tflite` model by changing the path and sizes; no code change is needed.
 

@@ -37,6 +37,11 @@ def getExtOrIntegerDefault(name) {
 }
 
 android {
+  // Android Gradle Plugin 8 needs the namespace here; older versions read it from the manifest.
+  if (project.android.hasProperty("namespace")) {
+    namespace "net.iriscan.reactnative.sdk"
+  }
+
   compileSdkVersion getExtOrIntegerDefault("compileSdkVersion")
 
   defaultConfig {
@@ -55,10 +60,20 @@ android {
   }
 
   compileOptions {
-    sourceCompatibility JavaVersion.VERSION_1_8
-    targetCompatibility JavaVersion.VERSION_1_8
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
   }
 
+}
+
+// The SDK from 0.7.0 is compiled with Kotlin 2.3. React Native apps up to 0.76 build their
+// modules with Kotlin 1.9 or 2.0, which reject newer class metadata. This module only calls the
+// SDK's plain classes and functions, which read the same with an older compiler.
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+  kotlinOptions {
+    jvmTarget = "17"
+    freeCompilerArgs += ["-Xskip-metadata-version-check"]
+  }
 }
 
 repositories {
@@ -75,7 +90,7 @@ dependencies {
   implementation "com.facebook.react:react-native:+"
   implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
   implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3"
-  implementation "net.iriscan:biometric-sdk-android:0.6.0"
+  implementation "net.iriscan:biometric-sdk-android:0.7.0"
 }
 
 if (isNewArchitectureEnabled()) {

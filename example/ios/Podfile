@@ -28,6 +28,9 @@ target 'BiometricSdkReactNativeExample' do
   flags = get_default_flags()
 
   pod 'RNFS', :path => '../node_modules/react-native-fs'
+  pod 'BiometricSdk',
+    :git => 'https://github.com/biometric-technologies/biometric-sdk-cocoapods-release.git',
+    :tag => '0.7.0'
 
   use_react_native!(
     :path => config[:reactNativePath],
