@@ -5,6 +5,10 @@ on:
     # Publishing to npm and GitHub is a deliberate act: run it by hand from the Actions tab.
     # Pushes to master (docs, examples) no longer start a release.
 
+# release-it pushes the tag and creates the GitHub release with GITHUB_TOKEN
+permissions:
+  contents: write
+
 jobs:
   release:
     runs-on: ubuntu-latest
