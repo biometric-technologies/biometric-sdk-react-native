@@ -5,7 +5,7 @@
 Face comparison and liveness checks for React Native apps, running entirely on the phone. You pass two photos as base64 strings and get back whether they show the same person; you pass one photo and get back whether it is a live face or a printed photo or screen replay. Under the JavaScript API is a thin Kotlin and Swift bridge to the [Iriscan Biometric SDK](https://github.com/biometric-technologies/biometric-sdk), so no image or template leaves the device. This is the package [Inji Wallet](https://docs.iriscan.com/mosip), the reference wallet of the MOSIP national ID platform, uses for offline selfie verification.
 
 [![npm](https://img.shields.io/npm/v/@iriscan/biometric-sdk-react-native)](https://www.npmjs.com/package/@iriscan/biometric-sdk-react-native)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 
 ## What it does
 
@@ -123,7 +123,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow, commit mess
 
 ## License
 
-MIT, copyright (c) 2023 Slava. See [LICENSE](LICENSE). The native Biometric SDK that this package depends on is licensed separately under GPL-3.0; a commercial license for closed-source products is available: https://www.iriscan.com/commercial-license.
+Copyright (c) 2023-2026 Biometric Technologies OÜ. Licensed under the GNU General Public License v3.0, see [LICENSE](LICENSE), the same licence as the native [Biometric SDK](https://github.com/biometric-technologies/biometric-sdk) this package wraps. You can use, change and redistribute both freely as long as your app is open source under the same terms. For a closed-source app, Iriscan offers a [commercial license](https://www.iriscan.com/commercial-license).
+
+Versions up to and including 0.4.0 were published under the MIT License and remain available under it.
 
 ## Contact
 
