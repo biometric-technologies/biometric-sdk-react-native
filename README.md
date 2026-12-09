@@ -75,7 +75,8 @@ const samePerson = await faceCompare(selfieBase64, documentPhotoBase64); // true
 const distance = await faceScore(selfieBase64, documentPhotoBase64);     // lower = more similar, -1 on error
 
 // liveness
-const score = await livenessScore(selfieBase64);          // raw model score, -1 on error
+const score = await livenessScore(selfieBase64);          // 0..1, higher = more likely live; -1 on error
+const live = await livenessValidate(selfieBase64);        // true when score > liveness.photo.threshold
 const direction = await livenessGetDirection(frameBase64); // 'STRAIGHT' | 'LEFT' | 'RIGHT' | 'UP' | 'DOWN'
 ```
 
@@ -91,7 +92,7 @@ Only the parts you configure are loaded: leave out `liveness` if you only need f
 
 **Models.** The configuration above points at the FaceNet model from [tensorflow-facenet-model-test](https://github.com/biometric-technologies/tensorflow-facenet-model-test) and the DeePixBiS liveness model from [liveness-detection-model](https://github.com/biometric-technologies/liveness-detection-model). The SDK downloads them on first run and caches them. When you set `modelChecksum`, the file is verified with SHA-256 and downloaded again if the cached copy does not match. You can swap in your own retrained `.tflite` model by changing the path and sizes; no code change is needed.
 
-**Thresholds.** The match threshold depends on the model. With the FaceNet model above, a distance of 1.0 is a reasonable starting point; measure it on your own photos for the false-accept rate you need. For liveness, `livenessScore` returns the model's raw output and `livenessValidate` applies `liveness.photo.threshold` inside the SDK. Check the direction of the score for the model you ship: the example app in this repository labels the result of `livenessValidate` as "Spoof", so test with a real photo and a photo of a screen before you rely on it.
+**Thresholds.** The match threshold depends on the model. With the FaceNet model above, a distance of 1.0 is a reasonable starting point; measure it on your own photos for the false-accept rate you need. For liveness, `livenessScore` returns a score from 0 to 1 where higher means more likely live (for DeePixBiS, the mean of its live-probability map), and `livenessValidate` returns true when that score is above `liveness.photo.threshold`. Before 0.5.0, `livenessValidate` returned the opposite (true for an attack); if your app negated it, remove the negation. Set the threshold from your own capture conditions: score genuine selfies and printed or on-screen photos taken with your app and camera, and pick the point that rejects enough attacks without turning away real users.
 
 ## Example app
 

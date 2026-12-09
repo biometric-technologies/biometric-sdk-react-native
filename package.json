@@ -1,6 +1,6 @@
 {
   "name": "@iriscan/biometric-sdk-react-native",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Biometric SDK is complete open-source solutions for operating biometric data on a different modals",
   "main": "lib/commonjs/index",
   "module": "lib/module/index",

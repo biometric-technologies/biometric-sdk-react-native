@@ -12,8 +12,8 @@ export default function App() {
 
   const [result, setResult] = React.useState<string>('');
   const [score, setScore] = React.useState<string>('');
-  const [liveness1, setLiveness1] = React.useState<string>('Spoof: -, Score: -');
-  const [liveness2, setLiveness2] = React.useState<string>('Spoof: -, Score: -');
+  const [liveness1, setLiveness1] = React.useState<string>('Live: -, Score: -');
+  const [liveness2, setLiveness2] = React.useState<string>('Live: -, Score: -');
   const [modalVisible, setModalVisible] = React.useState(false);
   const { hasPermission, requestPermission } = useCameraPermission()
 
@@ -38,7 +38,7 @@ export default function App() {
             path: 'https://github.com/biometric-technologies/liveness-detection-model/releases/download/v0.2.0/deePix.tflite',
             inputWidth: 224,
             inputHeight: 224,
-            // 0.0 - real, 1.0 - spoof
+            // a score above this counts as live (1.0 = live, 0.0 = attack)
             threshold: 0.5,
             // optional
             // modelChecksum: "797b4d99794965749635352d55da38d4748c28c659ee1502338badee4614ed06",
@@ -87,16 +87,16 @@ export default function App() {
     }
     setResult('Calculating ... Please wait');
     setScore('Score: -');
-    setLiveness1('Spoof: -, Score: -');
-    setLiveness2('Spoof: -, Score: -');
+    setLiveness1('Live: -, Score: -');
+    setLiveness2('Live: -, Score: -');
     const score = await faceScore(image1.data, image2.data);
     const result = await faceCompare(image1.data, image2.data);
     const liveness1Score = await livenessScore(image1.data);
     const liveness1Result = await livenessValidate(image1.data);
     const liveness2Score = await livenessScore(image2.data);
     const liveness2Result = await livenessValidate(image2.data);
-    setLiveness1(`Spoof: ${liveness1Result}, Score: ${liveness1Score.toFixed(4)}`);
-    setLiveness2(`Spoof: ${liveness2Result}, Score: ${liveness2Score.toFixed(4)}`);
+    setLiveness1(`Live: ${liveness1Result}, Score: ${liveness1Score.toFixed(4)}`);
+    setLiveness2(`Live: ${liveness2Result}, Score: ${liveness2Score.toFixed(4)}`);
     let matchResult: string;
     if (result) {
       matchResult = 'Images matched';
