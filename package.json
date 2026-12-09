@@ -41,7 +41,10 @@
     "ios",
     "android"
   ],
-  "repository": "https://github.com/biometric-technologies/biometric-sdk-react-native",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/biometric-technologies/biometric-sdk-react-native.git"
+  },
   "author": "Iriscan <info@iriscan.com> (https://github.com/biometric-technologies/biometric-sdk-react-native)",
   "license": "MIT",
   "bugs": {
