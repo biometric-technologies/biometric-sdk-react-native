@@ -52,15 +52,24 @@ export async function faceScore(capturedImage: string, vcImage: string): Promise
   }
 }
 
+/**
+ * True when the photo shows a live face: the liveness score is above `liveness.photo.threshold`.
+ * False for a presentation attack (a printed photo, a screen), when no face is found, or on error.
+ */
 export async function livenessValidate(capturedImage: string): Promise<boolean> {
   try {
-    return !(await BiometricSdkReactNative.livenessValidate(capturedImage));
+    return (await BiometricSdkReactNative.livenessValidate(capturedImage)) === true;
   } catch (e) {
-    console.error('livenessScore validate failed', e);
+    console.error('livenessValidate failed', e);
     return false;
   }
 }
 
+/**
+ * Liveness score of the face in the photo, from 0 to 1: the higher, the more likely the face is
+ * live (with the DeePixBiS model it is the mean of the model's live-probability map).
+ * -1 when no face is found or on error.
+ */
 export async function livenessScore(capturedImage: string): Promise<number> {
   try {
     return await BiometricSdkReactNative.livenessScore(capturedImage);
