@@ -12,6 +12,7 @@ Face comparison and liveness checks for React Native apps, running entirely on t
 - Compares two face photos and answers "same person or not", or gives you the raw distance score so you can set your own threshold.
 - Scores a single photo for liveness, so a photo of a photo is not accepted as a person.
 - Detects head direction (straight, left, right, up, down) for challenge-response checks such as "please turn your head left".
+- Runs a head-turn liveness check on the live camera stream (`HeadTurnLivenessView`): random turn prompts, a check on each left or right turn that a head turned and not a photo, print or screen, and an optional light sequence against replayed videos.
 - Loads the face and liveness models from a URL or a bundled file, caches them on the device and verifies them by SHA-256 checksum if you give one.
 - Works on Android (API 24 and up) and iOS (11.0 and up) with the same JavaScript calls.
 
@@ -28,10 +29,10 @@ On iOS, add the SDK's pod to `ios/Podfile`, inside your app target, then run `cd
 ```ruby
 pod 'BiometricSdk',
   :git => 'https://github.com/biometric-technologies/biometric-sdk-cocoapods-release.git',
-  :tag => '0.7.0'
+  :tag => '0.8.0'
 ```
 
-The CocoaPods trunk became read-only on 2 December 2026, so the SDK from 0.7.0 on is installed from its git repository by tag; without this line `pod install` stops with "Unable to find a specification for BiometricSdk (= 0.7.0)". The minimum iOS version is 13.0.
+The CocoaPods trunk became read-only on 2 December 2026, so the SDK from 0.7.0 on is installed from its git repository by tag; without this line `pod install` stops with "Unable to find a specification for BiometricSdk (= 0.8.0)". The minimum iOS version is 13.0.
 
 On Android the minimum SDK level is 24. The SDK is compiled with Kotlin 2.3; this package's own module reads it with older Kotlin compilers as well, but if the app's other Kotlin modules fail with "Module was compiled with an incompatible version of Kotlin", set `kotlinVersion` in `android/build.gradle` to 2.2 or later.
 
@@ -81,13 +82,47 @@ const direction = await livenessGetDirection(frameBase64); // 'STRAIGHT' | 'LEFT
 
 Only the parts you configure are loaded: leave out `liveness` if you only need face comparison, or leave out `direction` if you do not need head pose.
 
+## Head-turn liveness
+
+`HeadTurnLivenessView` is a camera preview that runs the whole check in native code on every camera frame. It asks for a random sequence of head turns (left, right, up, down) and, on each left or right turn, measures whether the face points moved like a head or like a flat surface turned in front of the camera. A photo, a print (also a bent one) or a photo on a screen moves like a surface. A video replayed on a screen that does not follow the random prompts fails the prompts; against an attacker who switches clips to follow them, turn on the light sequence: before the turns the view fills itself with random colours (front camera) or switches the torch (back camera), and the face must reflect that light.
+
+```js
+import { configure, HeadTurnLivenessView } from '@iriscan/biometric-sdk-react-native';
+
+await configure({
+  withFace: {
+    // encoder and matcher as above
+    liveness: {
+      headTurn: {
+        // MediaPipe's face_landmark.tflite (Apache-2.0)
+        faceMesh: { path: 'face_landmark.tflite' },
+        parallaxThreshold: PARALLAX_THRESHOLD, // published with the SDK release, see below
+        light: { source: 'screenColour', threshold: LIGHT_THRESHOLD }, // optional
+      },
+    },
+  },
+});
+
+<HeadTurnLivenessView
+  style={{ flex: 1 }}
+  camera="front"
+  active={checking}
+  onProgress={({ direction, waitingForStraight, inLightPhase }) => showPrompt(direction, waitingForStraight, inLightPhase)}
+  onResult={({ result }) => finish(result)} // 'PASSED', 'TIMEOUT', 'WRONG_TURN', 'NOT_A_HEAD', 'NO_FACE', 'LIGHT_NOT_FOLLOWED' or 'ERROR'
+/>
+```
+
+A new check starts each time `active` becomes true. The app asks for the camera permission itself (`CAMERA` on Android, `NSCameraUsageDescription` on iOS). Use the front camera with the light source `screenColour` and the back camera with `torch`.
+
+`parallaxThreshold` and the light `threshold` have no defaults on purpose: the score depends on how it is measured, so use the values published with the SDK release that measured them, with the conditions they were measured under. The check is not certified, and it does not stop a real-time deepfake or frames injected into the camera stream. It needs React Native 0.72 or later.
+
 ## How it works
 
 **The JavaScript layer** (`src/index.tsx`) is small on purpose. Each exported function calls the native module `BiometricSdkReactNative`, catches errors and returns a safe default (`false`, `-1.0` or `'STRAIGHT'`) while logging the error to the console. `faceCompare` and `faceScore` first turn each photo into a template with the native `faceExtractAndEncode` call, then compare the two templates. If the module is missing, the first call throws a message explaining that the app has to be rebuilt and that Expo Go is not supported.
 
 **The native layer** is one class per platform: `BiometricSdkReactNativeModule.kt` for Android and `BiometricSdkReactNative.swift` for iOS. Both do the same job. `configure` reads the JavaScript object and builds the SDK configuration (`FaceNetModelConfiguration`, `FaceMatchProperties`, `LivenessModelPhotoConfiguration`, `LivenessModelPositionConfiguration`), then initializes `BiometricSdkFactory` on a background thread. The other methods decode the base64 string into a `Bitmap` on Android or a `CGImage` on iOS, hand it to the SDK and resolve the promise with the result. Templates travel back to JavaScript as base64 strings, so you can store them if you want to compare against them later without re-encoding the photo.
 
-**The SDK** is `net.iriscan:biometric-sdk-android:0.7.0` on Android (pulled in by `android/build.gradle`) and the `BiometricSdk` 0.7.0 pod on iOS (declared in the podspec, installed from git as shown above). It finds the face with ML Kit on Android and Apple Vision on iOS, aligns it, runs a FaceNet model in TensorFlow Lite (LiteRT on Android, built for 16 KB memory pages) to get an embedding, and compares two embeddings by Euclidean distance: `faceCompare` is true when the distance is at or below `matcher.threshold`. Liveness runs a second TensorFlow Lite model on the face crop; head direction comes from the head pose angles the face detector reports. The full API, the iris module and the server-side JVM build are described at [docs.iriscan.com/sdk](https://docs.iriscan.com/sdk).
+**The SDK** is `net.iriscan:biometric-sdk-android:0.8.0` on Android (pulled in by `android/build.gradle`) and the `BiometricSdk` 0.8.0 pod on iOS (declared in the podspec, installed from git as shown above). It finds the face with ML Kit on Android and Apple Vision on iOS, aligns it, runs a FaceNet model in TensorFlow Lite (LiteRT on Android, built for 16 KB memory pages) to get an embedding, and compares two embeddings by Euclidean distance: `faceCompare` is true when the distance is at or below `matcher.threshold`. Liveness runs a second TensorFlow Lite model on the face crop; head direction comes from the head pose angles the face detector reports. The full API, the iris module and the server-side JVM build are described at [docs.iriscan.com/sdk](https://docs.iriscan.com/sdk).
 
 **Models.** The configuration above points at the FaceNet model from [tensorflow-facenet-model-test](https://github.com/biometric-technologies/tensorflow-facenet-model-test) and the DeePixBiS liveness model from [liveness-detection-model](https://github.com/biometric-technologies/liveness-detection-model). The SDK downloads them on first run and caches them. When you set `modelChecksum`, the file is verified with SHA-256 and downloaded again if the cached copy does not match. You can swap in your own retrained `.tflite` model by changing the path and sizes; no code change is needed.
 
