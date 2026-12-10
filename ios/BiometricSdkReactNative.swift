@@ -55,7 +55,12 @@ class BiometricSdkReactNative: NSObject {
                             let livenessModelthreshold = configuration.value(forKeyPath: "withFace.liveness.direction.threshold") as! Double
                             livenesPosition = LivenessModelPositionConfiguration(threshold: livenessModelthreshold)
                         }
-                        livenessProperties = FaceLivenessDetectionProperties(photo: livenessPhoto, position: livenesPosition)
+                        var headTurn: HeadTurnLivenessProperties? = nil
+                        if let config = configuration.value(forKeyPath: "withFace.liveness.headTurn") as? NSDictionary {
+                            headTurn = try BiometricSdkReactNative.headTurnProperties(config)
+                        }
+                        livenessProperties = FaceLivenessDetectionProperties(
+                            photo: livenessPhoto, position: livenesPosition, headTurn: headTurn)
                     }
                     builder = builder
                         .withFace(extractor: FaceExtractProperties(),
@@ -137,6 +142,41 @@ class BiometricSdkReactNative: NSObject {
         resolve(BiometricSdkReactNative.withNativeImage(b64Img) {
             instance.face().livenessPosition().detectPosition(nativeImage: $0)
         })
+    }
+
+    /// withFace.liveness.headTurn of the JavaScript configuration (HeadTurnConfig in src/index.tsx).
+    private static func headTurnProperties(_ c: NSDictionary) throws -> HeadTurnLivenessProperties {
+        guard let meshPath = c.value(forKeyPath: "faceMesh.path") as? String,
+              let parallaxThreshold = c.value(forKey: "parallaxThreshold") as? Double else {
+            throw NSError(domain: "BiometricSdkReactNative", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: "headTurn needs faceMesh.path and parallaxThreshold"])
+        }
+        let meshChecksum = c.value(forKeyPath: "faceMesh.modelChecksum") as? String
+        var light: HeadTurnLightProperties? = nil
+        if let l = c.value(forKey: "light") as? NSDictionary {
+            let source = l.value(forKey: "source") as? String
+            guard source == "screenColour" || source == "torch",
+                  let threshold = l.value(forKey: "threshold") as? Double else {
+                throw NSError(domain: "BiometricSdkReactNative", code: 1,
+                              userInfo: [NSLocalizedDescriptionKey: "headTurn.light needs source screenColour or torch and threshold"])
+            }
+            light = HeadTurnLightProperties(
+                source: source == "torch" ? HeadTurnLightSource.torch : HeadTurnLightSource.screenColour,
+                threshold: threshold)
+        }
+        return HeadTurnLivenessProperties(
+            faceMesh: FaceMeshModelConfiguration(
+                path: meshPath,
+                modelChecksum: meshChecksum,
+                modelChecksumMethod: meshChecksum != nil ? HashMethod.sha256 : nil,
+                overrideCacheOnWrongChecksum: meshChecksum != nil ? true : nil
+            ),
+            parallaxThreshold: parallaxThreshold,
+            turnDegrees: c.value(forKey: "turnDegrees") as? Double ?? 20.0,
+            steps: Int32(c.value(forKey: "steps") as? Int ?? 3),
+            stepTimeoutMillis: Int64(c.value(forKey: "stepTimeoutMillis") as? Double ?? 4000),
+            light: light
+        )
     }
 
     /// Decodes a base64 JPEG or PNG and hands it to the SDK as a NativeImage, which wraps a CGImage
