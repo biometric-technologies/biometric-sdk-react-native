@@ -1,0 +1,66 @@
+name: Android build
+
+# Builds the wrapper's Android module inside a new React Native 0.74 app (the version Inji Wallet uses), against
+# the SDK built from a biometric-sdk branch and published to the local Maven repository as 0.8.0, so that native
+# changes are compiled before that SDK is released. Nothing is published.
+
+on:
+  workflow_dispatch:
+    inputs:
+      sdk_ref:
+        description: 'biometric-sdk branch or tag to build the SDK from'
+        default: 'change/head-turn-light'
+  pull_request:
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: wrapper
+
+      - uses: actions/checkout@v5
+        with:
+          repository: biometric-technologies/biometric-sdk
+          ref: ${{ inputs.sdk_ref || 'change/head-turn-light' }}
+          path: sdk
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: SDK 0.8.0 to the local Maven repository (unsigned)
+        working-directory: sdk
+        run: |
+          sed -i 's/^version = ".*"/version = "0.8.0"/' build.gradle.kts
+          sed -i 's/^    sign(publishing.publications)$/    isRequired = false/' convention-plugins/src/main/kotlin/convention.publication.gradle.kts
+          ./gradlew publishAndroidReleasePublicationToMavenLocal publishKotlinMultiplatformPublicationToMavenLocal --stacktrace 2>&1 | tail -30
+          ls ~/.m2/repository/net/iriscan/
+
+      - name: React Native 0.74.5 app with the wrapper
+        run: |
+          npx --yes @react-native-community/cli@13.6.9 init HeadTurnApp --version 0.74.5 --skip-install --install-pods false --skip-git-init
+          cd HeadTurnApp
+          npm install --no-audit --no-fund
+          npm install --no-audit --no-fund ../wrapper
+          sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 24/' android/build.gradle
+          printf '\nallprojects {\n    repositories {\n        mavenLocal()\n    }\n}\n' >> android/build.gradle
+
+      - name: Build
+        working-directory: HeadTurnApp/android
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --stacktrace 2>&1 | tee build.log
+
+      - name: Errors
+        if: failure()
+        run: grep -E "^e: |error:|What went wrong|FAILED|Could not |Exception" HeadTurnApp/android/build.log | head -40 | sed 's/^/::error::/' || true
