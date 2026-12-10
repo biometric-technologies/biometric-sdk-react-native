@@ -8,8 +8,9 @@ export type HeadTurnDirection = 'LEFT' | 'RIGHT' | 'UP' | 'DOWN';
  * How a check ended. PASSED: every turn was done and moved like a head (and the face followed the light, when
  * configured). TIMEOUT: a step was not done in time. WRONG_TURN: the head turned the wrong way. NOT_A_HEAD: a
  * turn moved like a flat surface (photo, print, screen) or the face was lost on it. NO_FACE: no face before a
- * turn or before the light sequence. LIGHT_NOT_FOLLOWED: the face did not follow the light sequence. ERROR: the
- * check could not run (see message).
+ * turn or before the light sequence. LIGHT_NOT_FOLLOWED: the face did not follow the light sequence.
+ * UNTRUSTED_CAPTURE: the device or the frames showed signs of an injected stream and the configuration rejects them.
+ * ERROR: the check could not run (see message).
  */
 export type HeadTurnResult =
   | 'PASSED'
@@ -18,6 +19,7 @@ export type HeadTurnResult =
   | 'NOT_A_HEAD'
   | 'NO_FACE'
   | 'LIGHT_NOT_FOLLOWED'
+  | 'UNTRUSTED_CAPTURE'
   | 'ERROR';
 
 export interface HeadTurnProgress {
@@ -36,6 +38,12 @@ export interface HeadTurnOutcome {
   timing?: { frames: number; meanFrameMillis: number; maxFrameMillis: number };
   /** The scores behind the decision (null: missing), for setting thresholds on your own captures. */
   scores?: { parallax: (number | null)[]; light: number | null };
+  /**
+   * Signs of an injected stream (emulator, root, hook, debugger, timestamps_not_increasing, frame_gap,
+   * repeated_frames, low_frame_rate), and a summary of the check with its SHA-256: request Play Integrity or App
+   * Attest with that hash as the nonce and let your server verify both.
+   */
+  integrity?: { signals: string[]; summary: string; summarySha256: string };
 }
 
 export interface HeadTurnLivenessViewProps extends ViewProps {
@@ -46,6 +54,8 @@ export interface HeadTurnLivenessViewProps extends ViewProps {
   camera?: 'front' | 'back';
   /** A new check starts each time this becomes true; false stops the camera. */
   active: boolean;
+  /** A fresh value from your server (at most 256 characters, no ';'), carried into integrity.summary. */
+  serverChallenge?: string;
   onProgress?: (progress: HeadTurnProgress) => void;
   onResult?: (outcome: HeadTurnOutcome) => void;
 }
@@ -53,6 +63,7 @@ export interface HeadTurnLivenessViewProps extends ViewProps {
 interface NativeProps extends ViewProps {
   camera?: 'front' | 'back';
   active: boolean;
+  serverChallenge?: string;
   onProgress?: (e: NativeSyntheticEvent<HeadTurnProgress>) => void;
   onResult?: (e: NativeSyntheticEvent<HeadTurnOutcome>) => void;
 }

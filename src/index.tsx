@@ -37,6 +37,11 @@ export interface HeadTurnConfig {
    * prompts: 'screenColour' on the front camera, 'torch' on the back camera.
    */
   light?: { source: 'screenColour' | 'torch'; threshold: number };
+  /**
+   * Fail with UNTRUSTED_CAPTURE on signs of an injected stream instead of only reporting them: on an emulator,
+   * root or jailbreak, hooking framework or debugger, and on frames that do not behave like a camera's.
+   */
+  integrity?: { rejectCompromisedDevice?: boolean; rejectIrregularFrames?: boolean };
 }
 
 const BiometricSdkReactNative = NativeModules.BiometricSdkReactNative
