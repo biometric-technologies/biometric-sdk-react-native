@@ -1,7 +1,8 @@
 /**
  * A test app for HeadTurnLivenessView on a phone: start a check, follow the prompts, read the result, the scores
  * and the time per frame. The CI workflow build-android.yml builds it into a release APK (signed with the debug
- * key) with the face mesh model bundled as an asset; the FaceNet model is downloaded on first start. The
+ * key) with the face mesh model bundled as an asset, and build-ios.yml builds it for the iOS simulator with the
+ * model in the app bundle; the FaceNet model is downloaded on first start. The
  * thresholds here are working values for trying the check, not published ones.
  */
 import React, { useEffect, useState } from 'react';
@@ -37,7 +38,8 @@ async function setUp(light: Light): Promise<string | null> {
       matcher: { threshold: 1.0 },
       liveness: {
         headTurn: {
-          faceMesh: { path: 'assets:face_landmark.tflite' },
+          // bundled with the app: Android assets, the iOS app bundle
+          faceMesh: { path: Platform.OS === 'ios' ? 'bundle:face_landmark.tflite' : 'assets:face_landmark.tflite' },
           parallaxThreshold: PARALLAX_THRESHOLD,
           ...(light === 'none' ? {} : { light: { source: light, threshold: LIGHT_THRESHOLD } }),
         },
