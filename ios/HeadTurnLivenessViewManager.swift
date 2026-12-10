@@ -49,6 +49,9 @@ class HeadTurnLivenessView: UIView, AVCaptureVideoDataOutputSampleBufferDelegate
     private var lastProgress: String?
     private var lastColour: ColourChallenge.Colour?
     private var lastTorch = false
+    private var frames = 0
+    private var totalSeconds = 0.0
+    private var maxSeconds = 0.0
 
     override init(frame: CGRect) {
         previewLayer = AVCaptureVideoPreviewLayer(session: session)
@@ -86,6 +89,9 @@ class HeadTurnLivenessView: UIView, AVCaptureVideoDataOutputSampleBufferDelegate
             self.lastProgress = nil
             self.lastColour = nil
             self.lastTorch = false
+            self.frames = 0
+            self.totalSeconds = 0
+            self.maxSeconds = 0
         }
         configureSession()
     }
@@ -134,12 +140,18 @@ class HeadTurnLivenessView: UIView, AVCaptureVideoDataOutputSampleBufferDelegate
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer,
                        from connection: AVCaptureConnection) {
         guard let c = check, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        let started = CACurrentMediaTime()
         let image = CIImage(cvPixelBuffer: pixels)
         guard let cgImage = ciContext.createCGImage(image, from: image.extent) else { return }
         let millis = Int64(CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sampleBuffer)) * 1000)
         let state = withExtendedLifetime(cgImage) {
             c.onFrame(image: NativeImage(cgImage: Unmanaged.passUnretained(cgImage).toOpaque()), timestampMillis: millis)
         }
+        // conversion and the check on this queue, for the time per frame on the phone (L7)
+        let spent = CACurrentMediaTime() - started
+        frames += 1
+        totalSeconds += spent
+        maxSeconds = max(maxSeconds, spent)
         let colour = c.screenColour
         let torch = c.torchOn
         if colour != lastColour || torch != lastTorch {
@@ -150,7 +162,16 @@ class HeadTurnLivenessView: UIView, AVCaptureVideoDataOutputSampleBufferDelegate
         if state != HeadTurnLivenessState.inProgress {
             check = nil
             DispatchQueue.main.async { self.showLight(nil, torch: false) }
-            emitResult(state.name, nil)
+            let light = c.lightScore?.doubleValue
+            emitResult(state.name, nil, timing: [
+                "frames": frames,
+                "meanFrameMillis": frames == 0 ? 0 : totalSeconds * 1000 / Double(frames),
+                "maxFrameMillis": maxSeconds * 1000,
+            ], scores: [
+                // null for a missing score, for setting thresholds from own captures
+                "parallax": c.parallaxScores.map { (s: KotlinDouble) -> Any in s.doubleValue.isNaN ? NSNull() : s.doubleValue },
+                "light": light.map { $0.isNaN ? NSNull() : $0 as Any } ?? NSNull(),
+            ])
             return
         }
         let direction = c.currentDirection?.intValue
@@ -190,9 +211,12 @@ class HeadTurnLivenessView: UIView, AVCaptureVideoDataOutputSampleBufferDelegate
         }
     }
 
-    private func emitResult(_ result: String, _ message: String?) {
+    private func emitResult(_ result: String, _ message: String?, timing: [String: Any]? = nil,
+                            scores: [String: Any]? = nil) {
         var body: [String: Any] = ["result": result]
         if let message = message { body["message"] = message }
+        if let timing = timing { body["timing"] = timing }
+        if let scores = scores { body["scores"] = scores }
         DispatchQueue.main.async { self.onResult?(body) }
     }
 }
