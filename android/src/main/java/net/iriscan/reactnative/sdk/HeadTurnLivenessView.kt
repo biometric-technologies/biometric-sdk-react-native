@@ -50,6 +50,9 @@ class HeadTurnLivenessView(private val context: ThemedReactContext) : FrameLayou
   private var lastProgress: String? = null
   private var lastTorch = false
   private var lastColour: ColourChallenge.Colour? = null
+  private var frames = 0
+  private var totalNanos = 0L
+  private var maxNanos = 0L
 
   init {
     addView(preview, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -83,6 +86,9 @@ class HeadTurnLivenessView(private val context: ThemedReactContext) : FrameLayou
       lastProgress = null
       lastTorch = false
       lastColour = null
+      frames = 0
+      totalNanos = 0L
+      maxNanos = 0L
     }
     bindCamera()
   }
@@ -134,6 +140,7 @@ class HeadTurnLivenessView(private val context: ThemedReactContext) : FrameLayou
       image.close()
       return
     }
+    val started = System.nanoTime()
     val bitmap: Bitmap
     val timestampMillis: Long
     try {
@@ -150,6 +157,11 @@ class HeadTurnLivenessView(private val context: ThemedReactContext) : FrameLayou
       emitResult("ERROR", e.message)
       return
     }
+    // conversion and the check on this thread, for the time per frame on the phone (L7)
+    val spent = System.nanoTime() - started
+    frames++
+    totalNanos += spent
+    if (spent > maxNanos) maxNanos = spent
     val colour = c.screenColour
     val torch = c.torchOn
     if (colour != lastColour || torch != lastTorch) {
@@ -160,7 +172,7 @@ class HeadTurnLivenessView(private val context: ThemedReactContext) : FrameLayou
     if (state != HeadTurnLivenessState.IN_PROGRESS) {
       check = null
       post { showLight(null, false) }
-      emitResult(state.name, null)
+      emitResult(state.name, null, timing(), scores(c))
       return
     }
     val direction = c.currentDirection
@@ -202,10 +214,28 @@ class HeadTurnLivenessView(private val context: ThemedReactContext) : FrameLayou
     emit(EVENT_PROGRESS, map)
   }
 
-  private fun emitResult(result: String, message: String?) {
+  /** Frames analysed in this check and the time each took on the analysis thread. */
+  private fun timing(): WritableMap = Arguments.createMap().apply {
+    putInt("frames", frames)
+    putDouble("meanFrameMillis", if (frames == 0) 0.0 else totalNanos / 1e6 / frames)
+    putDouble("maxFrameMillis", maxNanos / 1e6)
+  }
+
+  /** The scores behind the decision, for setting thresholds from own captures; null for a missing score. */
+  private fun scores(c: HeadTurnLivenessCheck): WritableMap = Arguments.createMap().apply {
+    val parallax = Arguments.createArray()
+    for (s in c.parallaxScores) if (s.isNaN()) parallax.pushNull() else parallax.pushDouble(s)
+    putArray("parallax", parallax)
+    val light = c.lightScore
+    if (light == null || light.isNaN()) putNull("light") else putDouble("light", light)
+  }
+
+  private fun emitResult(result: String, message: String?, timing: WritableMap? = null, scores: WritableMap? = null) {
     val map = Arguments.createMap()
     map.putString("result", result)
     if (message != null) map.putString("message", message)
+    if (timing != null) map.putMap("timing", timing)
+    if (scores != null) map.putMap("scores", scores)
     emit(EVENT_RESULT, map)
   }
 
