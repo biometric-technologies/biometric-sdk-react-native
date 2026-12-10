@@ -101,6 +101,7 @@ export default function App() {
             {o.scores ? `  parallax ${o.scores.parallax.map((s) => (s === null ? 'none' : s.toFixed(3))).join(', ')}` : ''}
             {o.scores?.light != null ? `  light ${o.scores.light.toFixed(2)}` : ''}
             {o.timing ? `  ${o.timing.frames} frames, ${o.timing.meanFrameMillis.toFixed(0)} ms mean, ${o.timing.maxFrameMillis.toFixed(0)} ms max` : ''}
+            {o.integrity?.signals.length ? `  signals ${o.integrity.signals.join(', ')}` : ''}
           </Text>
         ))}
       </ScrollView>
