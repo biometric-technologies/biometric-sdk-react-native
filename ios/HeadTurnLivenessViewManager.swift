@@ -1,6 +1,7 @@
 import AVFoundation
 import BiometricSdk
 import CoreImage
+import CryptoKit
 import UIKit
 
 @objc(HeadTurnLivenessViewManager)
@@ -27,6 +28,9 @@ class HeadTurnLivenessView: UIView, AVCaptureVideoDataOutputSampleBufferDelegate
             if running { configureSession() }
         }
     }
+
+    /// Carried into the check's summary; set it before active becomes true.
+    @objc var serverChallenge: NSString?
 
     @objc var active: Bool = false {
         didSet {
@@ -83,7 +87,7 @@ class HeadTurnLivenessView: UIView, AVCaptureVideoDataOutputSampleBufferDelegate
             emitResult("ERROR", "configure the SDK first")
             return
         }
-        let c = sdk.face().livenessHeadTurn().start()
+        let c = sdk.face().livenessHeadTurn().start(serverChallenge: serverChallenge as String?)
         queue.async {
             self.check = c
             self.lastProgress = nil
@@ -171,7 +175,7 @@ class HeadTurnLivenessView: UIView, AVCaptureVideoDataOutputSampleBufferDelegate
                 // null for a missing score, for setting thresholds from own captures
                 "parallax": c.parallaxScores.map { (s: KotlinDouble) -> Any in s.doubleValue.isNaN ? NSNull() : s.doubleValue },
                 "light": light.map { $0.isNaN ? NSNull() : $0 as Any } ?? NSNull(),
-            ])
+            ], integrity: integrity(c))
             return
         }
         let direction = c.currentDirection?.intValue
@@ -211,12 +215,24 @@ class HeadTurnLivenessView: UIView, AVCaptureVideoDataOutputSampleBufferDelegate
         }
     }
 
+    /// The integrity signals, and the summary with its SHA-256 for a platform attestation.
+    private func integrity(_ c: HeadTurnLivenessCheck) -> [String: Any] {
+        let summary = c.summary()
+        let digest = SHA256.hash(data: Data(summary.utf8)).map { String(format: "%02x", $0) }.joined()
+        return [
+            "signals": c.integritySignals.map { "\($0)" },
+            "summary": summary,
+            "summarySha256": digest,
+        ]
+    }
+
     private func emitResult(_ result: String, _ message: String?, timing: [String: Any]? = nil,
-                            scores: [String: Any]? = nil) {
+                            scores: [String: Any]? = nil, integrity: [String: Any]? = nil) {
         var body: [String: Any] = ["result": result]
         if let message = message { body["message"] = message }
         if let timing = timing { body["timing"] = timing }
         if let scores = scores { body["scores"] = scores }
+        if let integrity = integrity { body["integrity"] = integrity }
         DispatchQueue.main.async { self.onResult?(body) }
     }
 }

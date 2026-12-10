@@ -175,7 +175,11 @@ class BiometricSdkReactNative: NSObject {
             turnDegrees: c.value(forKey: "turnDegrees") as? Double ?? 20.0,
             steps: Int32(c.value(forKey: "steps") as? Int ?? 3),
             stepTimeoutMillis: Int64(c.value(forKey: "stepTimeoutMillis") as? Double ?? 4000),
-            light: light
+            light: light,
+            integrity: CaptureIntegrityProperties(
+                rejectCompromisedDevice: c.value(forKeyPath: "integrity.rejectCompromisedDevice") as? Bool ?? false,
+                rejectIrregularFrames: c.value(forKeyPath: "integrity.rejectIrregularFrames") as? Bool ?? false
+            )
         )
     }
 
