@@ -11,7 +11,7 @@ on:
     inputs:
       sdk_ref:
         description: 'biometric-sdk branch or tag to build the SDK from'
-        default: 'change/head-turn-light'
+        default: 'change/head-turn-integrity'
   pull_request:
 
 jobs:
@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           repository: biometric-technologies/biometric-sdk
-          ref: ${{ inputs.sdk_ref || 'change/head-turn-light' }}
+          ref: ${{ inputs.sdk_ref || 'change/head-turn-integrity' }}
           path: sdk
 
       - uses: actions/setup-java@v5
@@ -64,6 +64,9 @@ jobs:
           grep -c CAMERA android/app/src/main/AndroidManifest.xml
           sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 24/' android/build.gradle
           printf '\nallprojects {\n    repositories {\n        mavenLocal()\n    }\n}\n' >> android/build.gradle
+          # the SDK is compiled with Kotlin 2.3; an app on React Native 0.74's Kotlin 1.9 reads its stdlib this way
+          # (or sets kotlinVersion to 2.2 or later, as the README says)
+          printf '\ntasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {\n    kotlinOptions {\n        freeCompilerArgs += ["-Xskip-metadata-version-check"]\n    }\n}\n' >> android/app/build.gradle
 
       - name: Build
         working-directory: HeadTurnApp/android
