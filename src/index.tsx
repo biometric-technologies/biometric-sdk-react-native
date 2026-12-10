@@ -12,6 +12,7 @@ export { HeadTurnLivenessView } from './HeadTurnLivenessView';
 export type {
   HeadTurnDirection,
   HeadTurnLivenessViewProps,
+  HeadTurnOutcome,
   HeadTurnProgress,
   HeadTurnResult,
 } from './HeadTurnLivenessView';

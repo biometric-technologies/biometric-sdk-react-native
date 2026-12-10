@@ -29,6 +29,15 @@ export interface HeadTurnProgress {
   inLightPhase: boolean;
 }
 
+/** How the check ended, and the time it took per camera frame on this phone (conversion and check). */
+export interface HeadTurnOutcome {
+  result: HeadTurnResult;
+  message?: string;
+  timing?: { frames: number; meanFrameMillis: number; maxFrameMillis: number };
+  /** The scores behind the decision (null: missing), for setting thresholds on your own captures. */
+  scores?: { parallax: (number | null)[]; light: number | null };
+}
+
 export interface HeadTurnLivenessViewProps extends ViewProps {
   /**
    * 'front' (default) or 'back'. With a light sequence, use the front camera for light 'screenColour' and the back
@@ -38,14 +47,14 @@ export interface HeadTurnLivenessViewProps extends ViewProps {
   /** A new check starts each time this becomes true; false stops the camera. */
   active: boolean;
   onProgress?: (progress: HeadTurnProgress) => void;
-  onResult?: (result: { result: HeadTurnResult; message?: string }) => void;
+  onResult?: (outcome: HeadTurnOutcome) => void;
 }
 
 interface NativeProps extends ViewProps {
   camera?: 'front' | 'back';
   active: boolean;
   onProgress?: (e: NativeSyntheticEvent<HeadTurnProgress>) => void;
-  onResult?: (e: NativeSyntheticEvent<{ result: HeadTurnResult; message?: string }>) => void;
+  onResult?: (e: NativeSyntheticEvent<HeadTurnOutcome>) => void;
 }
 
 const NativeHeadTurnLivenessView = requireNativeComponent<NativeProps>('HeadTurnLivenessView');
