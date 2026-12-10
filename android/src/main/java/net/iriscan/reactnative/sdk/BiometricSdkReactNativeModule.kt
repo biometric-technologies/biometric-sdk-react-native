@@ -153,6 +153,8 @@ class BiometricSdkReactNativeModule(reactContext: ReactApplicationContext) :
       val mesh = c.getMap("faceMesh") ?: throw IllegalArgumentException("headTurn.faceMesh is required")
       val meshChecksum = if (mesh.hasKey("modelChecksum")) mesh.getString("modelChecksum") else null
       val light = if (c.hasKey("light")) c.getMap("light") else null
+      val integrity = if (c.hasKey("integrity")) c.getMap("integrity") else null
+      fun flag(name: String) = integrity != null && integrity.hasKey(name) && integrity.getBoolean(name)
       return HeadTurnLivenessProperties(
         faceMesh = FaceMeshModelConfiguration(
           path = mesh.getString("path")!!,
@@ -173,7 +175,11 @@ class BiometricSdkReactNativeModule(reactContext: ReactApplicationContext) :
             },
             threshold = it.getDouble("threshold")
           )
-        }
+        },
+        integrity = CaptureIntegrityProperties(
+          rejectCompromisedDevice = flag("rejectCompromisedDevice"),
+          rejectIrregularFrames = flag("rejectIrregularFrames")
+        )
       )
     }
   }

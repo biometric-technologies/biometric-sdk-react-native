@@ -13,6 +13,9 @@ class HeadTurnLivenessViewManager : SimpleViewManager<HeadTurnLivenessView>() {
   @ReactProp(name = "camera")
   fun setCamera(view: HeadTurnLivenessView, value: String?) = view.setCamera(value)
 
+  @ReactProp(name = "serverChallenge")
+  fun setServerChallenge(view: HeadTurnLivenessView, value: String?) = view.setServerChallenge(value)
+
   @ReactProp(name = "active", defaultBoolean = false)
   fun setActive(view: HeadTurnLivenessView, value: Boolean) = view.setActive(value)
 

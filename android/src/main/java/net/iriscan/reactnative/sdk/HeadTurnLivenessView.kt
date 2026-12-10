@@ -44,6 +44,7 @@ class HeadTurnLivenessView(private val context: ThemedReactContext) : FrameLayou
   private var camera: Camera? = null
   private var front = true
   private var active = false
+  private var serverChallenge: String? = null
 
   // read and written on the analysis thread only
   private var check: HeadTurnLivenessCheck? = null
@@ -66,6 +67,11 @@ class HeadTurnLivenessView(private val context: ThemedReactContext) : FrameLayou
     if (active) bindCamera()
   }
 
+  /** Carried into the check's summary; set it before active becomes true. */
+  fun setServerChallenge(value: String?) {
+    serverChallenge = value
+  }
+
   fun setActive(value: Boolean) {
     if (value == active) return
     active = value
@@ -75,7 +81,7 @@ class HeadTurnLivenessView(private val context: ThemedReactContext) : FrameLayou
   private fun start() {
     val c = try {
       val sdk = BiometricSdkFactory.getInstance() ?: throw IllegalStateException("configure the SDK first")
-      sdk.face().livenessHeadTurn().start()
+      sdk.face().livenessHeadTurn().start(serverChallenge)
     } catch (e: Exception) {
       active = false
       emitResult("ERROR", e.message)
@@ -172,7 +178,7 @@ class HeadTurnLivenessView(private val context: ThemedReactContext) : FrameLayou
     if (state != HeadTurnLivenessState.IN_PROGRESS) {
       check = null
       post { showLight(null, false) }
-      emitResult(state.name, null, timing(), scores(c))
+      emitResult(state.name, null, timing(), scores(c), integrity(c))
       return
     }
     val direction = c.currentDirection
@@ -230,12 +236,30 @@ class HeadTurnLivenessView(private val context: ThemedReactContext) : FrameLayou
     if (light == null || light.isNaN()) putNull("light") else putDouble("light", light)
   }
 
-  private fun emitResult(result: String, message: String?, timing: WritableMap? = null, scores: WritableMap? = null) {
+  /** The integrity signals, and the summary with its SHA-256 for a platform attestation. */
+  private fun integrity(c: HeadTurnLivenessCheck): WritableMap = Arguments.createMap().apply {
+    val signals = Arguments.createArray()
+    for (s in c.integritySignals) signals.pushString(s)
+    putArray("signals", signals)
+    val summary = c.summary()
+    putString("summary", summary)
+    val digest = java.security.MessageDigest.getInstance("SHA-256").digest(summary.toByteArray(Charsets.UTF_8))
+    putString("summarySha256", digest.joinToString("") { "%02x".format(it) })
+  }
+
+  private fun emitResult(
+    result: String,
+    message: String?,
+    timing: WritableMap? = null,
+    scores: WritableMap? = null,
+    integrity: WritableMap? = null,
+  ) {
     val map = Arguments.createMap()
     map.putString("result", result)
     if (message != null) map.putString("message", message)
     if (timing != null) map.putMap("timing", timing)
     if (scores != null) map.putMap("scores", scores)
+    if (integrity != null) map.putMap("integrity", integrity)
     emit(EVENT_RESULT, map)
   }
 
