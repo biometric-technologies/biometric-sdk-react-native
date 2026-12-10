@@ -63,4 +63,5 @@ jobs:
 
       - name: Errors
         if: failure()
-        run: grep -E "^e: |error:|What went wrong|FAILED|Could not |Exception" HeadTurnApp/android/build.log | head -40 | sed 's/^/::error::/' || true
+        run: |
+          grep -E "^e: |error:|What went wrong|FAILED|Could not |Exception" HeadTurnApp/android/build.log | head -40 | sed 's/^/::error::/' || true
