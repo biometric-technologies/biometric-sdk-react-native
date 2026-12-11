@@ -46,6 +46,8 @@ class HeadTurnLivenessView: UIView, AVCaptureVideoDataOutputSampleBufferDelegate
     private let ciContext = CIContext()
     private var device: AVCaptureDevice?
     private var running = false
+    /// The app's idle timer setting while a check keeps the screen awake; nil when no check does.
+    private var savedIdleTimerDisabled: Bool?
     private var savedBrightness: CGFloat?
 
     // read and written on `queue` only
@@ -88,6 +90,11 @@ class HeadTurnLivenessView: UIView, AVCaptureVideoDataOutputSampleBufferDelegate
             return
         }
         let c = sdk.face().livenessHeadTurn().start(serverChallenge: serverChallenge as String?)
+        // the light sequence and the turns run for several seconds without a touch: keep the screen on meanwhile
+        if savedIdleTimerDisabled == nil {
+            savedIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
         queue.async {
             self.check = c
             self.lastProgress = nil
@@ -103,6 +110,10 @@ class HeadTurnLivenessView: UIView, AVCaptureVideoDataOutputSampleBufferDelegate
     private func stop() {
         queue.async { self.check = nil }
         showLight(nil, torch: false)
+        if let d = savedIdleTimerDisabled {
+            UIApplication.shared.isIdleTimerDisabled = d
+            savedIdleTimerDisabled = nil
+        }
         queue.async {
             if self.session.isRunning { self.session.stopRunning() }
         }

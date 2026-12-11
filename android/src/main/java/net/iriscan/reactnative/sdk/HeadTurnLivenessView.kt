@@ -87,6 +87,8 @@ class HeadTurnLivenessView(private val context: ThemedReactContext) : FrameLayou
       emitResult("ERROR", e.message)
       return
     }
+    // the light sequence and the turns run for several seconds without a touch: keep the screen on meanwhile
+    keepScreenOn = true
     analysisExecutor.execute {
       check = c
       lastProgress = null
@@ -102,6 +104,7 @@ class HeadTurnLivenessView(private val context: ThemedReactContext) : FrameLayou
   private fun stop() {
     analysisExecutor.execute { check = null }
     showLight(null, false)
+    keepScreenOn = false
     provider?.unbindAll()
     camera = null
   }
