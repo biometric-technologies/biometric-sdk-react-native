@@ -8,6 +8,42 @@ const LINKING_ERROR =
 
 type FACE_DIRECTION = 'LEFT' | 'RIGHT' | 'UP' | 'DOWN' | 'STRAIGHT';
 
+export { HeadTurnLivenessView } from './HeadTurnLivenessView';
+export type {
+  HeadTurnDirection,
+  HeadTurnLivenessViewProps,
+  HeadTurnOutcome,
+  HeadTurnProgress,
+  HeadTurnResult,
+} from './HeadTurnLivenessView';
+
+/**
+ * configure({ withFace: { ..., liveness: { headTurn: HeadTurnConfig } } }) turns on HeadTurnLivenessView.
+ * parallaxThreshold (and light.threshold) have no default: use the values published with the SDK release that
+ * measured them.
+ */
+export interface HeadTurnConfig {
+  /** MediaPipe's face_landmark.tflite (Apache-2.0): a path, an asset or a URL, as for the other models. */
+  faceMesh: { path: string; modelChecksum?: string };
+  parallaxThreshold: number;
+  /** Head angle from which a frame counts as turned, 5 to 45 degrees; default 20. */
+  turnDegrees?: number;
+  /** Directions asked for in one check; default 3. */
+  steps?: number;
+  /** Time for each phase of a step; default 4000. */
+  stepTimeoutMillis?: number;
+  /**
+   * A light sequence before the turns, needed to stop a replayed video whose attacker switches clips to follow the
+   * prompts: 'screenColour' on the front camera, 'torch' on the back camera.
+   */
+  light?: { source: 'screenColour' | 'torch'; threshold: number };
+  /**
+   * Fail with UNTRUSTED_CAPTURE on signs of an injected stream instead of only reporting them: on an emulator,
+   * root or jailbreak, hooking framework or debugger, and on frames that do not behave like a camera's.
+   */
+  integrity?: { rejectCompromisedDevice?: boolean; rejectIrregularFrames?: boolean };
+}
+
 const BiometricSdkReactNative = NativeModules.BiometricSdkReactNative
   ? NativeModules.BiometricSdkReactNative
   : new Proxy(

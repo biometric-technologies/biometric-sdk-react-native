@@ -62,6 +62,14 @@ class BiometricSdkReactNativeModule(reactContext: ReactApplicationContext) :
               position = LivenessModelPositionConfiguration(threshold = livenessDirectionConfig.getDouble("threshold"))
             )
           }
+          val headTurnConfig = config.getMap("withFace")!!.getMap("liveness")?.getMap("headTurn")
+          if (headTurnConfig != null) {
+            livenessProperties = FaceLivenessDetectionProperties(
+              photo = livenessProperties?.photo,
+              position = livenessProperties?.position,
+              headTurn = headTurnProperties(headTurnConfig)
+            )
+          }
           configBuilder = configBuilder
             .withFace(
               extractor = FaceExtractProperties(),
@@ -139,5 +147,40 @@ class BiometricSdkReactNativeModule(reactContext: ReactApplicationContext) :
 
   companion object {
     const val NAME = "BiometricSdkReactNative"
+
+    /** withFace.liveness.headTurn of the JavaScript configuration (HeadTurnConfig in src/index.tsx). */
+    fun headTurnProperties(c: ReadableMap): HeadTurnLivenessProperties {
+      val mesh = c.getMap("faceMesh") ?: throw IllegalArgumentException("headTurn.faceMesh is required")
+      val meshChecksum = if (mesh.hasKey("modelChecksum")) mesh.getString("modelChecksum") else null
+      val light = if (c.hasKey("light")) c.getMap("light") else null
+      val integrity = if (c.hasKey("integrity")) c.getMap("integrity") else null
+      fun flag(name: String) = integrity != null && integrity.hasKey(name) && integrity.getBoolean(name)
+      return HeadTurnLivenessProperties(
+        faceMesh = FaceMeshModelConfiguration(
+          path = mesh.getString("path")!!,
+          modelChecksum = meshChecksum,
+          modelChecksumMethod = if (meshChecksum != null) HashMethod.SHA256 else null,
+          overrideCacheOnWrongChecksum = if (meshChecksum != null) true else null
+        ),
+        parallaxThreshold = c.getDouble("parallaxThreshold"),
+        turnDegrees = if (c.hasKey("turnDegrees")) c.getDouble("turnDegrees") else 20.0,
+        steps = if (c.hasKey("steps")) c.getInt("steps") else 3,
+        stepTimeoutMillis = if (c.hasKey("stepTimeoutMillis")) c.getDouble("stepTimeoutMillis").toLong() else 4000L,
+        light = light?.let {
+          HeadTurnLightProperties(
+            source = when (it.getString("source")) {
+              "screenColour" -> HeadTurnLightSource.SCREEN_COLOUR
+              "torch" -> HeadTurnLightSource.TORCH
+              else -> throw IllegalArgumentException("headTurn.light.source must be screenColour or torch")
+            },
+            threshold = it.getDouble("threshold")
+          )
+        },
+        integrity = CaptureIntegrityProperties(
+          rejectCompromisedDevice = flag("rejectCompromisedDevice"),
+          rejectIrregularFrames = flag("rejectIrregularFrames")
+        )
+      )
+    }
   }
 }

@@ -19,8 +19,10 @@ Pod::Spec.new do |s|
   s.dependency "React-Core"
   # BiometricSdk 0.7.0 and later are not on the CocoaPods trunk, which became read-only on
   # 2 December 2026. The app's Podfile names the source:
-  #   pod 'BiometricSdk', :git => 'https://github.com/biometric-technologies/biometric-sdk-cocoapods-release.git', :tag => '0.7.0'
-  s.dependency "BiometricSdk", '0.7.0'
+  #   pod 'BiometricSdk', :git => 'https://github.com/biometric-technologies/biometric-sdk-cocoapods-release.git', :tag => '0.8.0'
+  # 0.8.0 brings the head-turn liveness check (HeadTurnLivenessView).
+  s.dependency "BiometricSdk", '0.8.0'
+  s.frameworks = "AVFoundation", "CoreImage"
 
   # Don't install the dependencies when we run `pod install` in the old architecture.
   if ENV['RCT_NEW_ARCH_ENABLED'] == '1' then

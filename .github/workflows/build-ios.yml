@@ -1,0 +1,105 @@
+name: iOS build
+
+# Builds the wrapper's iOS module inside a new React Native 0.74 app (the version Inji Wallet uses), against the
+# SDK's XCFramework built from a biometric-sdk branch as 0.8.0, so that native changes are compiled before that SDK
+# is released. The app is example-head-turn/App.tsx, the test screen for HeadTurnLivenessView, built for the
+# simulator without signing. Nothing is published.
+
+on:
+  workflow_dispatch:
+    inputs:
+      sdk_ref:
+        description: 'biometric-sdk branch or tag to build the SDK from'
+        default: 'change/head-turn-integrity'
+  pull_request:
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: wrapper
+
+      - uses: actions/checkout@v5
+        with:
+          repository: biometric-technologies/biometric-sdk
+          ref: ${{ inputs.sdk_ref || 'change/head-turn-integrity' }}
+          path: sdk
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Xcode and CocoaPods
+        run: |
+          ls /Applications | grep Xcode
+          sudo xcode-select -s /Applications/Xcode_16.4.app
+          xcodebuild -version
+          gem install cocoapods
+          pod --version
+
+      - name: SDK 0.8.0 XCFramework
+        working-directory: sdk
+        run: |
+          set -o pipefail
+          sed -i.bak 's/^version = ".*"/version = "0.8.0"/' build.gradle.kts
+          ./gradlew podPublishDebugXCFramework --stacktrace 2>&1 | tee sdk.log | tail -30
+          ls build/cocoapods/publish/debug
+          cat build/cocoapods/publish/debug/BiometricSdk.podspec
+
+      - name: React Native 0.74.5 app with the wrapper and the test screen
+        run: |
+          npx --yes @react-native-community/cli@13.6.9 init HeadTurnApp --version 0.74.5 --skip-install --install-pods false --skip-git-init
+          cd HeadTurnApp
+          npm install --no-audit --no-fund
+          # a copy, not a link, so that Metro resolves react-native from the app
+          mkdir -p node_modules/@iriscan
+          rsync -a --exclude .git --exclude example --exclude node_modules ../wrapper/ node_modules/@iriscan/biometric-sdk-react-native/
+          node -e "const f='package.json',p=require('./'+f);p.dependencies['@iriscan/biometric-sdk-react-native']='*';require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
+          cp ../wrapper/example-head-turn/App.tsx App.tsx
+          cp ../sdk/src/jvmMain/resources/models/face_landmark.tflite ios/
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'The head-turn liveness check uses the camera.'" ios/HeadTurnApp/Info.plist
+          # the face mesh model as a bundle resource (bundle:face_landmark.tflite)
+          ruby -e '
+            require "xcodeproj"
+            project = Xcodeproj::Project.open("ios/HeadTurnApp.xcodeproj")
+            target = project.targets.find { |t| t.name == "HeadTurnApp" }
+            ref = project.main_group.new_file("face_landmark.tflite")
+            target.resources_build_phase.add_file_reference(ref)
+            project.save
+          '
+          # the SDK from the XCFramework built above, not from its git source
+          ruby -e '
+            f = "ios/Podfile"
+            s = File.read(f)
+            s.sub!(/^(\s*config = use_native_modules!\n)/) { "#{$1}  pod \"BiometricSdk\", :path => \"../../sdk/build/cocoapods/publish/debug\"\n" }
+            # fmt in React Native 0.74 does not compile as C++20 with Xcode 16.3 and later
+            s.sub!(/(react_native_post_install\(.*?\n\s*\)\n)/m) { "#{$1}    installer.pods_project.targets.each do |t|\n      next unless t.name == \"fmt\"\n      t.build_configurations.each { |c| c.build_settings[\"CLANG_CXX_LANGUAGE_STANDARD\"] = \"c++17\" }\n    end\n" }
+            File.write(f, s)
+          '
+          cat ios/Podfile
+          cd ios && pod install
+
+      - name: Build
+        working-directory: HeadTurnApp/ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace HeadTurnApp.xcworkspace -scheme HeadTurnApp -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning: .*HeadTurnLiveness|BUILD" || true
+          grep -q "BUILD SUCCEEDED" build.log
+
+      - name: Errors
+        if: failure()
+        run: |
+          grep -E "^e: |What went wrong|FAILED" sdk/sdk.log | head -20 | sed 's/^/::error::/' || true
+          grep -E "error:" HeadTurnApp/ios/build.log | sort -u | head -40 | sed 's/^/::error::/' || true

@@ -1,0 +1,86 @@
+name: Android build
+
+# Builds the wrapper's Android module inside a new React Native 0.74 app (the version Inji Wallet uses), against
+# the SDK built from a biometric-sdk branch and published to the local Maven repository as 0.8.0, so that native
+# changes are compiled before that SDK is released. The app is example-head-turn/App.tsx, a test screen for
+# HeadTurnLivenessView; its release APK (signed with the debug key) is kept as a workflow artifact for trying the
+# check on a phone. Nothing is published.
+
+on:
+  workflow_dispatch:
+    inputs:
+      sdk_ref:
+        description: 'biometric-sdk branch or tag to build the SDK from'
+        default: 'change/head-turn-integrity'
+  pull_request:
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: wrapper
+
+      - uses: actions/checkout@v5
+        with:
+          repository: biometric-technologies/biometric-sdk
+          ref: ${{ inputs.sdk_ref || 'change/head-turn-integrity' }}
+          path: sdk
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: SDK 0.8.0 to the local Maven repository (unsigned)
+        working-directory: sdk
+        run: |
+          sed -i 's/^version = ".*"/version = "0.8.0"/' build.gradle.kts
+          sed -i 's/^    sign(publishing.publications)$/    isRequired = false/' convention-plugins/src/main/kotlin/convention.publication.gradle.kts
+          ./gradlew publishAndroidReleasePublicationToMavenLocal publishKotlinMultiplatformPublicationToMavenLocal --stacktrace 2>&1 | tail -30
+          ls ~/.m2/repository/net/iriscan/
+
+      - name: React Native 0.74.5 app with the wrapper and the test screen
+        run: |
+          npx --yes @react-native-community/cli@13.6.9 init HeadTurnApp --version 0.74.5 --skip-install --install-pods false --skip-git-init
+          cd HeadTurnApp
+          npm install --no-audit --no-fund
+          # a copy, not a link, so that Metro resolves react-native from the app; no prepack (bob) needed
+          mkdir -p node_modules/@iriscan
+          rsync -a --exclude .git --exclude example --exclude node_modules ../wrapper/ node_modules/@iriscan/biometric-sdk-react-native/
+          node -e "const f='package.json',p=require('./'+f);p.dependencies['@iriscan/biometric-sdk-react-native']='*';require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
+          cp ../wrapper/example-head-turn/App.tsx App.tsx
+          mkdir -p android/app/src/main/assets
+          cp ../sdk/src/jvmMain/resources/models/face_landmark.tflite android/app/src/main/assets/
+          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.CAMERA" />#' android/app/src/main/AndroidManifest.xml
+          grep -c CAMERA android/app/src/main/AndroidManifest.xml
+          sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 24/' android/build.gradle
+          printf '\nallprojects {\n    repositories {\n        mavenLocal()\n    }\n}\n' >> android/build.gradle
+          # the SDK is compiled with Kotlin 2.3; an app on React Native 0.74's Kotlin 1.9 reads its stdlib this way
+          # (or sets kotlinVersion to 2.2 or later, as the README says)
+          printf '\ntasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {\n    kotlinOptions {\n        freeCompilerArgs += ["-Xskip-metadata-version-check"]\n    }\n}\n' >> android/app/build.gradle
+
+      - name: Build
+        working-directory: HeadTurnApp/android
+        run: |
+          set -o pipefail
+          ./gradlew assembleRelease --stacktrace 2>&1 | tee build.log
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: head-turn-test-apk
+          path: HeadTurnApp/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30
+
+      - name: Errors
+        if: failure()
+        run: |
+          grep -E "^e: |error:|What went wrong|FAILED|Could not |Exception" HeadTurnApp/android/build.log | head -40 | sed 's/^/::error::/' || true
