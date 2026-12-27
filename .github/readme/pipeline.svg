@@ -38,7 +38,7 @@
   <!-- Box 4: Biometric SDK -->
   <rect x="600" y="90" width="160" height="100" rx="10" fill="#eaf4ff" stroke="#1c77c3"/>
   <text x="680" y="130" text-anchor="middle" fill="#0a328f" font-size="16">Iriscan</text>
-  <text x="680" y="152" text-anchor="middle" fill="#0a328f" font-size="16">Biometric SDK 0.6.0</text>
+  <text x="680" y="152" text-anchor="middle" fill="#0a328f" font-size="16">Biometric SDK 0.7.0</text>
   <text x="680" y="215" text-anchor="middle" fill="#57606a" font-size="13">finds the face, runs the</text>
   <text x="680" y="233" text-anchor="middle" fill="#57606a" font-size="13">TensorFlow Lite models</text>
 

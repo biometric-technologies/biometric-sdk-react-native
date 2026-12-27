@@ -13,7 +13,7 @@ Face comparison and liveness checks for React Native apps, running entirely on t
 - Scores a single photo for liveness, so a photo of a photo is not accepted as a person.
 - Detects head direction (straight, left, right, up, down) for challenge-response checks such as "please turn your head left".
 - Loads the face and liveness models from a URL or a bundled file, caches them on the device and verifies them by SHA-256 checksum if you give one.
-- Works on Android (API 24 and up) and iOS (11.0 and up) with the same JavaScript calls.
+- Works on Android (API 24 and up) and iOS (13.0 and up) with the same JavaScript calls.
 
 ![From a base64 photo in JavaScript to a match or liveness result](.github/readme/pipeline.svg)
 
