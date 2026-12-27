@@ -1,7 +1,7 @@
 {
   "name": "@iriscan/biometric-sdk-react-native",
-  "version": "0.4.0",
-  "description": "Biometric SDK is complete open-source solutions for operating biometric data on a different modals",
+  "version": "0.4.1",
+  "description": "On-device face comparison and liveness checks for React Native, built on the Iriscan Biometric SDK",
   "main": "lib/commonjs/index",
   "module": "lib/module/index",
   "types": "lib/typescript/index.d.ts",
@@ -14,6 +14,7 @@
     "ios",
     "cpp",
     "*.podspec",
+    "LICENSE-MIT",
     "!lib/typescript/example",
     "!ios/build",
     "!android/build",
@@ -39,14 +40,17 @@
   "keywords": [
     "react-native",
     "ios",
-    "android"
+    "android",
+    "biometrics",
+    "face-recognition",
+    "liveness"
   ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/biometric-technologies/biometric-sdk-react-native.git"
   },
   "author": "Iriscan <info@iriscan.com> (https://github.com/biometric-technologies/biometric-sdk-react-native)",
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "bugs": {
     "url": "https://github.com/biometric-technologies/biometric-sdk-react-native/issues"
   },
